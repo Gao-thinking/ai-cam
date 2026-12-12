@@ -1,0 +1,91 @@
+name: aicam
+
+services:
+  # RTSP 流入口：真实摄像头可直接推流/拉流，测试时由 sim-camera 推入合成流
+  mediamtx:
+    image: bluenviron/mediamtx:1.11.3
+    container_name: aicam-mediamtx
+    restart: unless-stopped
+    ports:
+      - "8554:8554"   # RTSP
+      - "8889:8889"   # WebRTC (可选，浏览器看实时画面)
+    networks: [aicam]
+
+  # MQTT：事件总线 + 对外 action 通道（Home Assistant 可直接订阅）
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    container_name: aicam-mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks: [aicam]
+
+  # 感知 + 事件 + 规则 + 动作 主服务
+  vision:
+    build:
+      context: ./services/vision
+    container_name: aicam-vision
+    restart: unless-stopped
+    environment:
+      CONFIG_DIR: /config
+      DATA_DIR: /data
+      MODEL_PATH: /models/yolo11n.onnx
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      TZ: Asia/Shanghai
+      LOG_LEVEL: INFO
+      # 只生成提示，不下发设备动作；需要时改为 "true"
+      ACTIONS_ENABLED: "false"
+      # 本地 VLM（Mac 上跑 Ollama，Lima 容器经 host.lima.internal 访问）
+      VLM_URL: "http://127.0.0.1:11434"
+      VLM_MODEL: "gemma3:4b"
+    ports:
+      - "18080:8080"
+    volumes:
+      - ./config:/config:ro
+      - ./data:/data
+      - ./models:/models:ro
+    depends_on:
+      - mosquitto
+      - mediamtx
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [aicam]
+
+  # 测试用“假摄像头”：把一张静态人物照做成带间隔的循环视频，推 RTSP 到 mediamtx
+  # 接真实摄像头时可不启动：docker compose stop sim-camera
+  sim-camera:
+    build:
+      context: ./services/sim-camera
+    container_name: aicam-sim-camera
+    restart: unless-stopped
+    # 只在演示时需要：docker compose --profile demo up -d sim-camera
+    profiles: ["demo"]
+    volumes:
+      - ./assets:/assets
+    depends_on:
+      - mediamtx
+    networks: [aicam]
+
+  # 动作接收端（模拟 HA / 告警平台），验证 webhook action 真的被调用
+  webhook-sink:
+    image: python:3.12-alpine
+    container_name: aicam-webhook-sink
+    restart: unless-stopped
+    command: python /app/sink.py
+    ports:
+      - "19000:9000"
+    volumes:
+      - ./services/sink:/app:ro
+      - ./data/sink:/data
+    networks: [aicam]
+
+networks:
+  aicam:
+    driver: bridge
