@@ -39,10 +39,10 @@ services:
       # 只生成提示，不下发设备动作；需要时改为 "true"
       ACTIONS_ENABLED: "false"
       # 本地 VLM（Mac 上跑 Ollama，Lima 容器经 host.lima.internal 访问）
-      VLM_URL: "http://host.lima.internal:11434"
+      VLM_URL: "http://127.0.0.1:11434"
       VLM_MODEL: "gemma3:4b"
     ports:
-      - "8080:8080"
+      - "18080:8080"
     volumes:
       - ./config:/config:ro
       - ./data:/data
@@ -80,7 +80,7 @@ services:
     restart: unless-stopped
     command: python /app/sink.py
     ports:
-      - "9000:9000"
+      - "19000:9000"
     volumes:
       - ./services/sink:/app:ro
       - ./data/sink:/data
