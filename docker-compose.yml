@@ -36,7 +36,7 @@ services:
       VLM_URL: "http://127.0.0.1:11434"
       VLM_MODEL: "gemma3:4b"
     ports:
-      - "18080:8080"
+      - "28080:8080"
     volumes:
       - /mnt/user/appdata/aicam/data:/data
     command: >
