@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -17,8 +18,10 @@ log = logging.getLogger("aicam")
 
 
 class MqttBus:
-    def __init__(self, host: str, port: int, client_id: str = "aicam-vision"):
+    def __init__(self, host: str, port: int, client_id: str | None = None):
         self.connected = False
+        if not client_id:
+            client_id = f"aicam-vision-{os.getpid()}"
         try:
             self.client = mqtt.Client(
                 mqtt.CallbackAPIVersion.VERSION2, client_id=client_id, protocol=mqtt.MQTTv311

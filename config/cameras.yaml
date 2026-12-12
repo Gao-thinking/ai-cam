@@ -4,7 +4,7 @@ cameras:
     name: 门口
     enabled: true
     rtsp:
-      url: rtsp://admin:Y-sKRh_esYCi7zeJ@192.168.101.87:554/stream1
+      url: rtsp://mediamtx:8554/front_door
       transport: tcp
     detection:
       fps: 2                 # AI 采样帧率，不用等于摄像头帧率

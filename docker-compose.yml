@@ -17,7 +17,7 @@ services:
     ports:
       - "1883:1883"
     command: >
-      sh -c "printf 'listener 1883\nallow_anonymous true\npersistence false\nlog_dest stdout\n' > /tmp/mosquitto.conf && exec mosquitto -c /tmp/mosquitto.conf"
+      sh -c "echo allow_anonymous true > /tmp/mosquitto.conf && echo port 1883 >> /tmp/mosquitto.conf && echo persistence false >> /tmp/mosquitto.conf && echo log_dest stdout >> /tmp/mosquitto.conf && exec mosquitto -c /tmp/mosquitto.conf"
     networks: [aicam]
 
   vision:
