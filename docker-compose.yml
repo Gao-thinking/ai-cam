@@ -21,7 +21,7 @@ services:
     networks: [aicam]
 
   vision:
-    image: python:3.12-slim
+    image: python:3.12
     container_name: aicam-vision
     restart: unless-stopped
     environment:
@@ -35,12 +35,14 @@ services:
       ACTIONS_ENABLED: "false"
       VLM_URL: "http://127.0.0.1:11434"
       VLM_MODEL: "gemma3:4b"
+      PIP_INDEX_URL: "https://pypi.tuna.tsinghua.edu.cn/simple"
+      PIP_TRUSTED_HOST: "pypi.tuna.tsinghua.edu.cn"
     ports:
       - "28080:8080"
     volumes:
       - /mnt/user/appdata/aicam/data:/data
     command: >
-      sh -c "apt-get update >/dev/null 2>&1 && apt-get install -y --no-install-recommends git ca-certificates >/dev/null 2>&1; if [ ! -d /app/aicam/.git ]; then rm -rf /app/aicam && git clone https://github.com/Gao-thinking/ai-cam.git /app/aicam; fi; cd /app/aicam/services/vision && pip install --no-cache-dir -r requirements.txt && exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8080"
+      sh -c "if [ ! -d /app/aicam/.git ]; then rm -rf /app/aicam; for u in https://ghfast.top/https://github.com/Gao-thinking/ai-cam.git https://mirror.ghproxy.com/https://github.com/Gao-thinking/ai-cam.git https://github.com/Gao-thinking/ai-cam.git; do git clone --depth 1 \"$$u\" /app/aicam && break; rm -rf /app/aicam; done; fi; test -d /app/aicam/.git || exit 1; cd /app/aicam/services/vision && pip install --no-cache-dir --timeout 120 --retries 5 -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn -r requirements.txt && exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8080"
     depends_on:
       - mosquitto
       - mediamtx
@@ -52,17 +54,17 @@ services:
     restart: unless-stopped
     profiles: ["demo"]
     command: >
-      sh -c "apk add --no-cache git ffmpeg bash >/dev/null 2>&1; if [ ! -d /app/aicam/.git ]; then rm -rf /app/aicam && git clone https://github.com/Gao-thinking/ai-cam.git /app/aicam; fi; ln -sfn /app/aicam/assets /assets; exec bash /app/aicam/services/sim-camera/entrypoint.sh"
+      sh -c "sed -i 's|dl-cdn.alpinelinux.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apk/repositories; apk add --no-cache git ffmpeg bash >/dev/null 2>&1; if [ ! -d /app/aicam/.git ]; then rm -rf /app/aicam; for u in https://ghfast.top/https://github.com/Gao-thinking/ai-cam.git https://mirror.ghproxy.com/https://github.com/Gao-thinking/ai-cam.git https://github.com/Gao-thinking/ai-cam.git; do git clone --depth 1 \"$$u\" /app/aicam && break; rm -rf /app/aicam; done; fi; test -d /app/aicam/.git || exit 1; ln -sfn /app/aicam/assets /assets; exec bash /app/aicam/services/sim-camera/entrypoint.sh"
     depends_on:
       - mediamtx
     networks: [aicam]
 
   webhook-sink:
-    image: python:3.12-alpine
+    image: python:3.12
     container_name: aicam-webhook-sink
     restart: unless-stopped
     command: >
-      sh -c "apk add --no-cache git >/dev/null 2>&1; if [ ! -d /app/aicam/.git ]; then git clone https://github.com/Gao-thinking/ai-cam.git /app/aicam; fi; exec python /app/aicam/services/sink/sink.py"
+      sh -c "if [ ! -d /app/aicam/.git ]; then rm -rf /app/aicam; for u in https://ghfast.top/https://github.com/Gao-thinking/ai-cam.git https://mirror.ghproxy.com/https://github.com/Gao-thinking/ai-cam.git https://github.com/Gao-thinking/ai-cam.git; do git clone --depth 1 \"$$u\" /app/aicam && break; rm -rf /app/aicam; done; fi; test -d /app/aicam/.git || exit 1; exec python /app/aicam/services/sink/sink.py"
     ports:
       - "19000:9000"
     volumes:

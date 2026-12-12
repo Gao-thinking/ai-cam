@@ -150,6 +150,26 @@ open http://localhost:8080/snapshots/      # 事件截图目录
 
 数据都在 `./data`：`aicam.db`（事件/动作审计）、`snapshots/`（事件截图，按日期分层）、`sink/actions.jsonl`（动作接收记录）。
 
+## 国内加速（Docker / pip / git / 模型）
+
+- `docker-compose.yml` 默认使用 `python:3.12` 完整镜像，vision/sim-camera 安装时优先走清华 pip 源（`https://pypi.tuna.tsinghua.edu.cn/simple`），避免 alpine 缺 `git`/`apt-get`。
+- Unraid 运行时 compose 从 GitHub 克隆时，自动依次尝试 `https://ghfast.top`、`https://mirror.ghproxy.com`、`https://gh-proxy.com`、源站，并使用 `--depth 1` shallow clone。
+- `scripts/fetch-models.sh` 同样支持 `MODEL_MIRROR` 环境变量与断点续传（`curl -C -`），默认优先国内 GitHub 镜像。
+- Docker daemon 可额外配置镜像加速，例如在 `/etc/docker/daemon.json` 中写入：
+
+```json
+{
+  "registry-mirrors": [
+    "https://docker.m.daocloud.io",
+    "https://hub-mirror.c.163.com",
+    "https://mirror.baidubce.com"
+  ]
+}
+```
+
+  修改后执行 `systemctl restart docker`（或 Unraid 重启 Docker）。
+- Unraid 部署时 vision 主机端口为 **28080**（18080 被 shinobipro 占用），访问地址为 `http://192.168.50.223:28080/`。
+
 ## 已知限制
 
 - CPU 推理：M1 上 YOLO11n 640×640 单帧约 100–300 ms，采样 1–2 FPS 足够，不建议对多路做高 FPS。
