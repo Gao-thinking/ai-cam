@@ -1,0 +1,6 @@
+data/
+models/*.onnx
+.env
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,689 @@
+# 检测模板库：每套模板包含一组规则（触发条件 + 去抖 + 提示文案）
+# 用户可在 Web UI 中选择模板应用，或基于模板自定义。
+# emoji 字段用于 UI 美化，会嵌入 title/message。
+templates:
+  - id: tpl_front_door_person
+    name: "🚪 门口有人"
+    emoji: "🚪"
+    category: 人员
+    description: "检测到有人进入门口区域即提示"
+    rules:
+      - rule_id: entrance_person_alert
+        name: 有人进入门口
+        enabled: true
+        priority: 100
+        trigger:
+          event_types: [person_entered]
+          camera_ids: [front_door]
+          zones: [entrance]
+        conditions:
+          all:
+            - field: event.object.confidence
+              operator: gte
+              value: 0.5
+        debounce:
+          cooldown_seconds: 60
+          max_triggers_per_hour: 20
+        alert:
+          level: warning
+          title: "🚪 门口有人"
+          message: "检测到有人进入门口区域（置信度 ${confidence}）"
+  - id: tpl_night_visitor
+    name: "🌙 夜间访客"
+    emoji: "🌙"
+    category: 安全
+    description: "22:00-06:00 门口有人时高优先级提示"
+    rules:
+      - rule_id: night_visitor_alert
+        name: 夜间有人到访
+        enabled: true
+        priority: 200
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [22, 6]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 10
+        alert:
+          level: critical
+          title: "🌙 夜间有人到访"
+          message: "夜间门口有人，请留意（${camera_id}）"
+  - id: tpl_long_stay
+    name: "⏱️ 门口停留超时"
+    emoji: "⏱️"
+    category: 安全
+    description: "有人在门口停留超过 15 秒时提示"
+    rules:
+      - rule_id: long_stay_watch
+        name: 门口停留超时
+        enabled: true
+        priority: 50
+        trigger:
+          event_types: [person_stayed]
+          camera_ids: [front_door]
+        conditions:
+          all:
+            - field: event.object.dwell_seconds
+              operator: gte
+              value: 15
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 6
+        alert:
+          level: warning
+          title: "⏱️ 门口有人停留"
+          message: "有人在门口停留了 ${dwell} 秒，可能是等待或徘徊"
+  - id: tpl_person_left
+    name: "👋 人员离开"
+    emoji: "👋"
+    category: 人员
+    description: "检测到人员离开门口区域时提示"
+    rules:
+      - rule_id: person_left_alert
+        name: 人员离开门口
+        enabled: true
+        priority: 80
+        trigger:
+          event_types: [person_left]
+          camera_ids: [front_door]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 30
+          max_triggers_per_hour: 30
+        alert:
+          level: info
+          title: "👋 人员离开"
+          message: "门口区域人员已离开（${camera_id}）"
+  - id: tpl_cat_entered
+    name: "🐱 猫咪出现"
+    emoji: "🐱"
+    category: 宠物
+    description: "检测到猫进入监控区域时提示"
+    rules:
+      - rule_id: cat_entered_alert
+        name: 猫咪出现
+        enabled: true
+        priority: 70
+        trigger:
+          event_types: [cat_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 60
+          max_triggers_per_hour: 20
+        alert:
+          level: info
+          title: "🐱 猫咪出现"
+          message: "检测到猫咪进入监控区域（${camera_id}）"
+  - id: tpl_dog_entered
+    name: "🐶 狗狗出现"
+    emoji: "🐶"
+    category: 宠物
+    description: "检测到狗进入监控区域时提示"
+    rules:
+      - rule_id: dog_entered_alert
+        name: 狗狗出现
+        enabled: true
+        priority: 70
+        trigger:
+          event_types: [dog_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 60
+          max_triggers_per_hour: 20
+        alert:
+          level: info
+          title: "🐶 狗狗出现"
+          message: "检测到狗狗进入监控区域（${camera_id}）"
+  - id: tpl_car_entered
+    name: "🚗 车辆进入"
+    emoji: "🚗"
+    category: 车辆
+    description: "检测到车辆进入监控区域时提示"
+    rules:
+      - rule_id: car_entered_alert
+        name: 车辆进入
+        enabled: true
+        priority: 90
+        trigger:
+          event_types: [car_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 60
+          max_triggers_per_hour: 20
+        alert:
+          level: info
+          title: "🚗 车辆进入"
+          message: "检测到车辆进入监控区域（${camera_id}）"
+  - id: tpl_high_conf_person
+    name: "🎯 高置信度人员"
+    emoji: "🎯"
+    category: 人员
+    description: "仅在检测置信度 >= 0.8 时提示，减少误报"
+    rules:
+      - rule_id: high_conf_person_alert
+        name: 高置信度人员
+        enabled: true
+        priority: 110
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: event.object.confidence
+              operator: gte
+              value: 0.8
+        debounce:
+          cooldown_seconds: 60
+          max_triggers_per_hour: 20
+        alert:
+          level: warning
+          title: "🎯 高置信度人员"
+          message: "高置信度检测到人员（置信度 ${confidence}）"
+  - id: tpl_weekend_visitor
+    name: "🎉 周末访客"
+    emoji: "🎉"
+    category: 人员
+    description: "周末有人到访时提示"
+    rules:
+      - rule_id: weekend_visitor_alert
+        name: 周末访客
+        enabled: true
+        priority: 95
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.weekday
+              operator: in
+              value: [5, 6]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 15
+        alert:
+          level: info
+          title: "🎉 周末访客"
+          message: "周末期间门口有人到访"
+  - id: tpl_morning_activity
+    name: "☀️ 早晨活动"
+    emoji: "☀️"
+    category: 时段
+    description: "早晨 6-9 点门口有人时提示"
+    rules:
+      - rule_id: morning_activity_alert
+        name: 早晨活动
+        enabled: true
+        priority: 60
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [6, 9]
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 5
+        alert:
+          level: info
+          title: "☀️ 早晨活动"
+          message: "早晨门口有人活动"
+  - id: tpl_evening_activity
+    name: "🌆 傍晚活动"
+    emoji: "🌆"
+    category: 时段
+    description: "傍晚 17-20 点门口有人时提示"
+    rules:
+      - rule_id: evening_activity_alert
+        name: 傍晚活动
+        enabled: true
+        priority: 60
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [17, 20]
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 5
+        alert:
+          level: info
+          title: "🌆 傍晚活动"
+          message: "傍晚门口有人活动"
+  - id: tpl_midnight_alert
+    name: "🛑 午夜告警"
+    emoji: "🛑"
+    category: 安全
+    description: "0-5 点任意人员出现即高优先级告警"
+    rules:
+      - rule_id: midnight_alert
+        name: 午夜告警
+        enabled: true
+        priority: 250
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [0, 5]
+        debounce:
+          cooldown_seconds: 60
+          max_triggers_per_hour: 30
+        alert:
+          level: critical
+          title: "🛑 午夜告警"
+          message: "午夜期间检测到人员（${camera_id}）"
+  - id: tpl_prolonged_stay_30
+    name: "⏳ 长时间停留 30s"
+    emoji: "⏳"
+    category: 安全
+    description: "门口停留超过 30 秒时提示"
+    rules:
+      - rule_id: prolonged_stay_30
+        name: 长时间停留
+        enabled: true
+        priority: 55
+        trigger:
+          event_types: [person_stayed]
+          camera_ids: [front_door]
+        conditions:
+          all:
+            - field: event.object.dwell_seconds
+              operator: gte
+              value: 30
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 6
+        alert:
+          level: warning
+          title: "⏳ 长时间停留"
+          message: "有人在门口停留了 ${dwell} 秒"
+  - id: tpl_multiple_visits
+    name: "🔁 频繁到访"
+    emoji: "🔁"
+    category: 人员
+    description: "每小时最多 3 次人员进入提示"
+    rules:
+      - rule_id: multiple_visits
+        name: 频繁到访
+        enabled: true
+        priority: 85
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 3
+        alert:
+          level: warning
+          title: "🔁 频繁到访"
+          message: "门口访客频繁（${camera_id}）"
+  - id: tpl_quiet_hours
+    name: "🤫 静默时段"
+    emoji: "🤫"
+    category: 时段
+    description: "23:00-07:00 任何人员出现即提示"
+    rules:
+      - rule_id: quiet_hours_alert
+        name: 静默时段告警
+        enabled: true
+        priority: 220
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [23, 7]
+        debounce:
+          cooldown_seconds: 90
+          max_triggers_per_hour: 15
+        alert:
+          level: critical
+          title: "🤫 静默时段告警"
+          message: "静默时段检测到人员（${camera_id}）"
+  - id: tpl_pet_night
+    name: "🐾 夜间宠物"
+    emoji: "🐾"
+    category: 宠物
+    description: "夜间宠物出现时提示"
+    rules:
+      - rule_id: pet_night_alert
+        name: 夜间宠物
+        enabled: true
+        priority: 75
+        trigger:
+          event_types: [cat_entered, dog_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [22, 6]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 10
+        alert:
+          level: info
+          title: "🐾 夜间宠物"
+          message: "夜间检测到宠物（${camera_id}）"
+  - id: tpl_vehicle_night
+    name: "🚙 夜间车辆"
+    emoji: "🚙"
+    category: 车辆
+    description: "夜间车辆进入时告警"
+    rules:
+      - rule_id: vehicle_night_alert
+        name: 夜间车辆
+        enabled: true
+        priority: 210
+        trigger:
+          event_types: [car_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [22, 6]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 10
+        alert:
+          level: critical
+          title: "🚙 夜间车辆"
+          message: "夜间检测到车辆进入（${camera_id}）"
+  - id: tpl_all_events
+    name: "📋 全部事件"
+    emoji: "📋"
+    category: 通用
+    description: "记录所有进入/停留/离开事件"
+    rules:
+      - rule_id: all_entered
+        name: 人员进入
+        enabled: true
+        priority: 50
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 10
+          max_triggers_per_hour: 100
+        alert:
+          level: info
+          title: "📋 人员进入"
+          message: "人员进入（${camera_id}，置信度 ${confidence}）"
+      - rule_id: all_stayed
+        name: 人员停留
+        enabled: true
+        priority: 50
+        trigger:
+          event_types: [person_stayed]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 30
+          max_triggers_per_hour: 50
+        alert:
+          level: info
+          title: "📋 人员停留"
+          message: "人员停留 ${dwell} 秒"
+      - rule_id: all_left
+        name: 人员离开
+        enabled: true
+        priority: 50
+        trigger:
+          event_types: [person_left]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 10
+          max_triggers_per_hour: 100
+        alert:
+          level: info
+          title: "📋 人员离开"
+          message: "人员离开（${camera_id}）"
+  - id: tpl_work_hours
+    name: "💼 工作时段"
+    emoji: "💼"
+    category: 时段
+    description: "工作日 9-18 点门口有人时提示"
+    rules:
+      - rule_id: work_hours_alert
+        name: 工作时段访客
+        enabled: true
+        priority: 65
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [9, 18]
+            - field: time.weekday
+              operator: in
+              value: [0, 1, 2, 3, 4]
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 10
+        alert:
+          level: info
+          title: "💼 工作时段访客"
+          message: "工作时段门口有人到访"
+  - id: tpl_guest_welcome
+    name: "😊 访客欢迎"
+    emoji: "😊"
+    category: 人员
+    description: "白天访客出现时友好提示"
+    rules:
+      - rule_id: guest_welcome
+        name: 访客欢迎
+        enabled: true
+        priority: 60
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [8, 20]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 10
+        alert:
+          level: info
+          title: "😊 访客欢迎"
+          message: "门口有访客（${camera_id}）"
+  - id: tpl_security_strict
+    name: "🔒 严格安防"
+    emoji: "🔒"
+    category: 安全
+    description: "任何人员/车辆出现均告警"
+    rules:
+      - rule_id: strict_person
+        name: 人员出现告警
+        enabled: true
+        priority: 150
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 30
+          max_triggers_per_hour: 50
+        alert:
+          level: warning
+          title: "🔒 人员出现"
+          message: "检测到人员（${camera_id}，置信度 ${confidence}）"
+      - rule_id: strict_vehicle
+        name: 车辆出现告警
+        enabled: true
+        priority: 160
+        trigger:
+          event_types: [car_entered]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 30
+          max_triggers_per_hour: 50
+        alert:
+          level: warning
+          title: "🔒 车辆出现"
+          message: "检测到车辆（${camera_id}）"
+  - id: tpl_family_only
+    name: "👨‍👩‍👧 家庭模式"
+    emoji: "👨‍👩‍👧"
+    category: 人员
+    description: "仅在非工作时段人员出现时提示"
+    rules:
+      - rule_id: family_mode
+        name: 家庭模式
+        enabled: true
+        priority: 70
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [18, 8]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 10
+        alert:
+          level: info
+          title: "👨‍👩‍👧 家庭模式"
+          message: "家庭时段门口有人"
+  - id: tpl_delivery
+    name: "📦 快递到访"
+    emoji: "📦"
+    category: 人员
+    description: "白天短暂停留后离开提示快递可能送达"
+    rules:
+      - rule_id: delivery_visit
+        name: 快递到访
+        enabled: true
+        priority: 75
+        trigger:
+          event_types: [person_left]
+          camera_ids: [front_door]
+        conditions:
+          all: []
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 10
+        alert:
+          level: info
+          title: "📦 可能有快递"
+          message: "人员离开门口，可能已送达（${camera_id}）"
+  - id: tpl_loitering
+    name: "🕵️ 徘徊检测"
+    emoji: "🕵️"
+    category: 安全
+    description: "门口停留超过 60 秒时高优先级告警"
+    rules:
+      - rule_id: loitering_alert
+        name: 徘徊检测
+        enabled: true
+        priority: 180
+        trigger:
+          event_types: [person_stayed]
+          camera_ids: [front_door]
+        conditions:
+          all:
+            - field: event.object.dwell_seconds
+              operator: gte
+              value: 60
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 5
+        alert:
+          level: critical
+          title: "🕵️ 徘徊检测"
+          message: "门口人员徘徊 ${dwell} 秒，请留意"
+  - id: tpl_quiet_day
+    name: "🌿 白天安静"
+    emoji: "🌿"
+    category: 时段
+    description: "白天人员出现时轻量提示"
+    rules:
+      - rule_id: quiet_day_alert
+        name: 白天人员
+        enabled: true
+        priority: 40
+        trigger:
+          event_types: [person_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [8, 18]
+        debounce:
+          cooldown_seconds: 600
+          max_triggers_per_hour: 5
+        alert:
+          level: info
+          title: "🌿 白天人员"
+          message: "白天门口有人（${camera_id}）"
+  - id: tpl_alert_only_night_stay
+    name: "🌙 夜间停留"
+    emoji: "🌙"
+    category: 安全
+    description: "夜间门口停留时告警"
+    rules:
+      - rule_id: night_stay_alert
+        name: 夜间停留
+        enabled: true
+        priority: 230
+        trigger:
+          event_types: [person_stayed]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [22, 6]
+        debounce:
+          cooldown_seconds: 120
+          max_triggers_per_hour: 10
+        alert:
+          level: critical
+          title: "🌙 夜间停留"
+          message: "夜间门口有人停留 ${dwell} 秒"
+  - id: tpl_pet_day
+    name: "🐾 白天宠物"
+    emoji: "🐾"
+    category: 宠物
+    description: "白天宠物出现时提示"
+    rules:
+      - rule_id: pet_day_alert
+        name: 白天宠物
+        enabled: true
+        priority: 45
+        trigger:
+          event_types: [cat_entered, dog_entered]
+        conditions:
+          all:
+            - field: time.hour
+              operator: between
+              value: [8, 20]
+        debounce:
+          cooldown_seconds: 300
+          max_triggers_per_hour: 10
+        alert:
+          level: info
+          title: "🐾 白天宠物"
+          message: "白天检测到宠物（${camera_id}）"
+  - id: tpl_none
+    name: "  🚫 不提示"
+    emoji: "🚫"
+    category: 通用
+    description: "关闭所有提示（仅记录事件）"
+    rules: []

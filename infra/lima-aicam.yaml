@@ -1,0 +1,41 @@
+# Apple Silicon 上的 Docker 运行时（Lima + vz），国内镜像加速
+# 启动：limactl start --name aicam infra/lima-aicam.yaml
+# 之后：export DOCKER_HOST=unix://$HOME/.lima/aicam/sock/docker.sock
+vmType: "vz"
+os: "Linux"
+arch: "aarch64"
+images:
+  - location: "~/.cache/ai-cam/ubuntu-noble-arm64.img"
+    arch: "aarch64"
+cpus: 6
+memory: "8GiB"
+disk: "60GiB"
+mountType: "virtiofs"
+mounts:
+  - location: "/Users/gaothinkin/Coding/ai-cam"
+    writable: true
+containerd:
+  system: false
+  user: false
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux
+      sed -i 's|http://archive.ubuntu.com/ubuntu|https://mirrors.tuna.tsinghua.edu.cn/ubuntu|g; s|http://security.ubuntu.com/ubuntu|https://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources || true
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-v2
+      mkdir -p /etc/docker
+      cat > /etc/docker/daemon.json <<'JSON'
+      {
+        "registry-mirrors": ["https://docker.m.daocloud.io", "https://docker.1ms.run"],
+        "log-driver": "json-file",
+        "log-opts": {"max-size": "10m", "max-file": "3"}
+      }
+      JSON
+      systemctl enable --now docker
+      usermod -aG docker ubuntu || true
+      docker info --format 'docker {{.ServerVersion}} {{.Driver}}' || true
+portForwards:
+  - guestSocket: "/var/run/docker.sock"
+    hostSocket: "{{.Dir}}/sock/docker.sock"

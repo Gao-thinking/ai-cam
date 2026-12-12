@@ -1,0 +1,23 @@
+cameras:
+  # 测试流：由 sim-camera 容器推入 mediamtx
+  - id: front_door
+    name: 门口
+    enabled: true
+    rtsp:
+      url: rtsp://admin:Y-sKRh_esYCi7zeJ@192.168.101.87:554/stream1
+      transport: tcp
+    detection:
+      fps: 2                 # AI 采样帧率，不用等于摄像头帧率
+      confidence: 0.45
+      classes: [person, cat, dog, car]
+      hits_required: 2       # 连续命中 N 次才算“进入”，抗单帧误检
+      exit_seconds: 3        # 连续消失 N 秒才算“离开”
+      stay_seconds: 15       # 停留 N 秒发 person_stayed
+    vlm:
+      enabled: true          # 本机 Ollama + gemma3:4b 已就绪
+      trigger_on: [person_entered]
+      max_images: 1
+    zones:
+      - id: entrance
+        polygon: [[0.05, 0.10], [0.98, 0.10], [0.98, 0.98], [0.05, 0.98]]
+

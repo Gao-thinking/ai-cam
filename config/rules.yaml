@@ -1,0 +1,67 @@
+# 规则 = 触发条件 + 条件表达式 + 去抖 + 提示文案
+# 当前阶段只生成「提示」（Web UI 可见、可确认），不自动控制设备。
+# 需要恢复动作时：把 actions 取消注释，并设置 ACTIONS_ENABLED=true。
+rules:
+  - rule_id: entrance_person_alert
+    name: 有人进入门口
+    enabled: true
+    priority: 100
+    trigger:
+      event_types: [person_entered]
+      camera_ids: [front_door]
+      zones: [entrance]
+    conditions:
+      all:
+        - field: event.object.confidence
+          operator: gte
+          value: 0.5
+    debounce:
+      cooldown_seconds: 60
+      max_triggers_per_hour: 20
+    alert:
+      level: warning
+      title: 门口有人
+      message: "检测到有人进入门口区域（置信度 ${confidence}）"
+    # actions:
+    #   - type: mqtt.publish
+    #     topic: home/lights/entrance/set
+    #     payload: {state: "ON", brightness: 80}
+
+  - rule_id: night_visitor_alert
+    name: 夜间有人到访
+    enabled: true
+    priority: 200
+    trigger:
+      event_types: [person_entered]
+    conditions:
+      all:
+        - field: time.hour
+          operator: between
+          value: [22, 6]        # 跨午夜区间
+    debounce:
+      cooldown_seconds: 120
+      max_triggers_per_hour: 10
+    alert:
+      level: critical
+      title: 夜间有人到访
+      message: "夜间门口有人，请留意（${camera_id}）"
+
+  - rule_id: long_stay_watch
+    name: 门口停留超时
+    enabled: true
+    priority: 50
+    trigger:
+      event_types: [person_stayed]
+      camera_ids: [front_door]
+    conditions:
+      all:
+        - field: event.object.dwell_seconds
+          operator: gte
+          value: 15
+    debounce:
+      cooldown_seconds: 300
+      max_triggers_per_hour: 6
+    alert:
+      level: warning
+      title: 门口有人停留
+      message: "有人在门口停留了 ${dwell} 秒，可能是等待或徘徊"

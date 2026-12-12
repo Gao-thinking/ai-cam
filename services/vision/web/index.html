@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Cam · 门口监测</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e6e9ef; --muted:#8b93a3; --ok:#3ddc97; --warn:#f4b740; --crit:#ff5d5d; --info:#4aa8ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:14px 20px;
+    background:rgba(15,17,21,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.3px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.off{background:var(--crit)}
+  .badge{background:var(--crit);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+  .spacer{flex:1}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);padding:6px 12px;transition:.15s}
+  button:hover{background:#262b36;border-color:#3a4150}
+  button.ghost{background:transparent}
+  button[disabled]{opacity:.5;cursor:default}
+  main{max-width:1280px;margin:0 auto;padding:20px;display:grid;gap:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat .k{color:var(--muted);font-size:12px}
+  .stat .v{font-size:22px;font-weight:600;margin-top:2px}
+  .cols{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:880px){.cols{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .panel h2{font-size:13px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line);
+    color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
+  .panel .body{padding:12px 16px}
+  .alert{display:grid;grid-template-columns:4px 84px 1fr auto;gap:12px;align-items:center;
+    padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
+  .alert:last-child{border-bottom:0}
+  .alert .bar{height:100%;border-radius:0 4px 4px 0;background:var(--info)}
+  .alert.warning .bar{background:var(--warn)} .alert.critical .bar{background:var(--crit)}
+  .alert.acked{opacity:.45}
+  .alert img{width:84px;height:56px;object-fit:cover;border-radius:8px;background:#000;display:block}
+  .alert .t{font-weight:600;margin-bottom:2px}
+  .alert .m{color:var(--muted);font-size:13px}
+  .alert .meta{color:#6b7280;font-size:12px;margin-top:4px}
+  .empty{color:var(--muted);text-align:center;padding:26px 0}
+  .cam{padding:12px 0;border-bottom:1px dashed var(--line)}
+  .cam:last-child{border-bottom:0}
+  .cam-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .cam .name{font-weight:600}
+  .cam .sub{color:var(--muted);font-size:12px}
+  .pv{display:none;margin-top:10px;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--line)}
+  .pv.open{display:block}
+  .pv img{width:100%;height:auto;display:block;background:#000}
+  .pv .hint{color:var(--muted);font-size:12px;padding:18px;text-align:center}
+  .rule{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .rule:last-child{border-bottom:0}
+  .rule .lvl{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--panel2);color:var(--muted)}
+  .rule .lvl.warning{color:var(--warn)} .rule .lvl.critical{color:var(--crit)}
+  .events{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+  .tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .tpl{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;transition:.15s}
+  .tpl:hover{border-color:#4aa8ff;transform:translateY(-1px)}
+  .tpl .e{font-size:24px;margin-bottom:4px}
+  .tpl .n{font-weight:600;font-size:13px}
+  .tpl .d{color:var(--muted);font-size:11px;margin-top:4px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .form-row input,.form-row select,.form-row textarea{width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit}
+  .form-row textarea{grid-column:1/-1;min-height:60px}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .ev img{width:100%;height:96px;object-fit:cover;background:#000;display:block}
+  .ev .info{padding:8px 10px}
+  .ev .type{font-weight:600;font-size:13px}
+  .ev .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  footer{color:#5b6270;font-size:12px;text-align:center;padding:10px 0 26px}
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Cam · 门口监测</h1>
+  <span class="pill"><span id="statusDot" class="dot"></span><span id="statusText">连接中</span></span>
+  <span class="pill">未确认 <span id="unacked" class="badge">0</span></span>
+  <div class="spacer"></div>
+  <span class="pill" id="actionsMode">提示模式</span>
+  <span class="pill"><span id="vlmDot" class="dot"></span><span id="vlmText">VLM</span></span>
+  <button class="ghost" onclick="ackAll()">全部确认</button>
+  <button class="ghost" id="debugBtn" onclick="toggleDebug()">调试模式</button>
+</header>
+
+<main>
+  <section class="stats">
+    <div class="stat"><div class="k">今日事件</div><div class="v" id="sToday">-</div></div>
+    <div class="stat"><div class="k">未确认提示</div><div class="v" id="sUnacked" style="color:var(--warn)">-</div></div>
+    <div class="stat"><div class="k">在线摄像头</div><div class="v" id="sCams">-</div></div>
+    <div class="stat"><div class="k">实时帧率</div><div class="v" id="sFps">测量中</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>摄像头<span class="spacer"></span>
+      <span style="color:#5b6270;font-weight:400;font-size:12px">预览默认关闭</span></h2>
+    <div class="body" id="cams"></div>
+  </section>
+
+  <section class="cols">
+    <div class="panel">
+      <h2>提示<span class="badge" id="alertCount" style="display:none">0</span>
+        <span class="spacer"></span><span id="updated" style="color:#5b6270;font-weight:400"></span></h2>
+      <div id="alerts" class="body"></div>
+    </div>
+
+    <div class="panel">
+      <h2>规则<span class="spacer"></span><button class="ghost" style="font-size:11px;padding:2px 8px" onclick="resetRules()">恢复默认</button></h2>
+      <div class="body" id="rules"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>检测模板<span class="spacer"></span><span style="color:#5b6270;font-weight:400;font-size:12px">点击应用，至少 20 套</span></h2>
+    <div class="body"><div class="tpl-grid" id="templates"></div></div>
+  </section>
+
+  <section class="panel">
+    <h2>AI 自然语言规则<span class="spacer"></span><span style="color:#5b6270;font-weight:400;font-size:12px">用一句话描述，AI 自动生成</span></h2>
+    <div class="body">
+      <div class="form-row">
+        <textarea id="nlText" rows="2" placeholder="例如：晚上有人在门口停留超过30秒就告警；或者：检测到猫进入时提示我" style="width:100%;resize:vertical"></textarea>
+      </div>
+      <div class="form-row">
+        <button type="button" onclick="createNaturalRule()">AI 生成规则</button>
+        <span id="nlStatus" style="color:#9da7b3;font-size:12px"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>最近事件</h2>
+    <div class="body"><div class="events" id="events"></div></div>
+  </section>
+
+  <section class="panel" id="debugPanel" style="display:none">
+    <h2>调试模式<span class="spacer"></span><span style="color:#5b6270;font-weight:400;font-size:12px">VLM 输入/输出与应用日志</span></h2>
+    <div class="body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px">VLM 交互</div>
+          <pre id="vlmLogs" style="max-height:360px;overflow:auto;font-size:11px;background:var(--panel2);padding:8px;border-radius:8px;margin:0;white-space:pre-wrap"></pre>
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px">应用日志</div>
+          <pre id="appLogs" style="max-height:360px;overflow:auto;font-size:11px;background:var(--panel2);padding:8px;border-radius:8px;margin:0;white-space:pre-wrap"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>AI Cam · 本地 YOLO 检测 · 只提示，不自动控制设备</footer>
+</main>
+
+<script>
+let prev = {frames: null, ts: null};
+let lastData = null;
+let camBuilt = false;
+const pvOpen = new Set();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const time = (iso) => { const d = new Date(iso); return isNaN(d) ? "-" : d.toLocaleTimeString("zh-CN", {hour12:false}); };
+const levelText = {info:"提示", warning:"注意", critical:"告警"};
+
+async function load() {
+  try {
+    const r = await fetch("/api/v1/ui/summary?limit=40", {cache:"no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    lastData = d;
+    render(d);
+    loadTemplates();
+    $("statusDot").className = "dot on";
+    $("statusText").textContent = "在线";
+    $("updated").textContent = "更新于 " + new Date().toLocaleTimeString("zh-CN", {hour12:false});
+  } catch (e) {
+    $("statusDot").className = "dot off";
+    $("statusText").textContent = "连接失败";
+  }
+}
+
+function buildCams(cams) {
+  $("cams").innerHTML = cams.map(c => `
+    <div class="cam">
+      <div class="cam-head">
+        <div>
+          <div class="name"><span class="dot off" id="cam-dot-${esc(c.camera_id)}"></span> ${esc(c.name || c.camera_id)}</div>
+          <div class="sub" id="cam-sub-${esc(c.camera_id)}"></div>
+        </div>
+        <div style="text-align:right">
+          <div class="sub" id="cam-num-${esc(c.camera_id)}" style="margin-bottom:6px"></div>
+          <button onclick="togglePreview('${esc(c.camera_id)}')" id="cam-btn-${esc(c.camera_id)}">预览</button>
+        </div>
+      </div>
+      <div class="pv" id="cam-pv-${esc(c.camera_id)}"></div>
+    </div>`).join("");
+  camBuilt = true;
+}
+
+async function togglePreview(id) {
+  if (pvOpen.has(id)) return closePreview(id);
+  const cam = (lastData?.cameras || []).find(c => c.camera_id === id);
+  if (!cam) return;
+  pvOpen.add(id);
+  const btn = $("cam-btn-" + id);
+  if (btn) { btn.textContent = "连接中…"; btn.disabled = true; }
+  await fetch(`/api/v1/cameras/${id}/start`, {method:"POST"});
+  const box = $("cam-pv-" + id);
+  if (box) {
+    box.classList.add("open");
+    box.innerHTML = `<img alt="实时预览" src="/api/v1/cameras/${id}/stream.mjpg?ts=${Date.now()}">`;
+  }
+  setTimeout(() => { if (btn) { btn.textContent = "关闭预览"; btn.disabled = false; } load(); }, 1500);
+}
+
+async function closePreview(id) {
+  pvOpen.delete(id);
+  const box = $("cam-pv-" + id);
+  if (box) { box.classList.remove("open"); box.innerHTML = ""; }
+  const btn = $("cam-btn-" + id);
+  if (btn) { btn.textContent = "预览"; btn.disabled = false; }
+  const cam = (lastData?.cameras || []).find(c => c.camera_id === id);
+  // 只有本身未启用的摄像头，关闭预览时才停 worker；启用的主摄像头保持监控
+  if (cam && !cam.enabled) await fetch(`/api/v1/cameras/${id}/stop`, {method:"POST"});
+  load();
+}
+
+function render(d) {
+  if (!camBuilt || $("cams").children.length !== d.cameras.length) buildCams(d.cameras);
+
+  const cam = d.cameras.find(c => c.running) || d.cameras[0] || {};
+  $("unacked").textContent = d.unacked;
+  $("sUnacked").textContent = d.unacked;
+  $("sToday").textContent = d.stats.events_today;
+  $("sCams").textContent = d.cameras.filter(c => c.running).length + " / " + d.cameras.filter(c => c.enabled).length;
+  $("actionsMode").textContent = d.actions_enabled ? "动作模式" : "提示模式";
+
+  const vlm = d.vlm || {};
+  const vlmDot = $("vlmDot");
+  if (vlmDot) vlmDot.className = "dot " + (vlm.reachable && vlm.model_available ? "on" : "off");
+  const vlmText = $("vlmText");
+  if (vlmText) {
+    if (!vlm.reachable) vlmText.textContent = `VLM 离线 · ${vlm.model || "-"}`;
+    else if (!vlm.model_available) vlmText.textContent = `VLM 无模型 · ${vlm.model || "-"}`;
+    else vlmText.textContent = `VLM ${vlm.model} · 在线`;
+  }
+
+  const now = Date.now();
+  if (cam.frames != null) {
+    if (prev.frames != null) {
+      const fps = (cam.frames - prev.frames) / ((now - prev.ts) / 1000);
+      $("sFps").textContent = fps > 0.05 ? fps.toFixed(1) + " fps" : "0 fps";
+    }
+    prev = {frames: cam.frames, ts: now};
+  }
+
+  d.cameras.forEach(c => {
+    const dot = $("cam-dot-" + c.camera_id);
+    if (dot) dot.className = "dot " + (c.running ? "on" : "off");
+    const sub = $("cam-sub-" + c.camera_id);
+    if (sub) {
+      const state = c.running ? "运行中" : (c.error ? "连接失败，重试中" : (c.enabled ? "重连中" : "默认关闭"));
+      sub.textContent = `${c.camera_id} · 区域 ${(c.zones || []).join(", ") || "-"} · ${state}`;
+    }
+    const num = $("cam-num-" + c.camera_id);
+    if (num) num.textContent = c.frames != null ? `累计 ${c.frames} 帧 · 延迟 ${c.last_frame_age_s ?? "-"}s` : "未启动";
+  });
+
+  const alerts = d.alerts;
+  $("alertCount").style.display = alerts.length ? "inline-block" : "none";
+  $("alertCount").textContent = d.unacked;
+  $("alerts").innerHTML = alerts.length ? alerts.map(a => `
+    <div class="alert ${esc(a.level)} ${a.acked ? "acked" : ""}">
+      <div class="bar"></div>
+      ${a.snapshot ? `<a href="/${esc(a.snapshot)}" target="_blank"><img src="/${esc(a.snapshot)}" alt=""></a>` : `<div></div>`}
+      <div>
+        <div class="t">${esc(a.title)}</div>
+        <div class="m">${esc(a.message)}</div>
+        <div class="meta">${time(a.ts)} · ${esc(a.camera_id)} · ${levelText[a.level] || esc(a.level)}</div>
+      </div>
+      <div>${a.acked ? '<span class="pill">已确认</span>' : `<button onclick="ack('${esc(a.alert_id)}')">确认</button>`}</div>
+    </div>`).join("") : `<div class="empty">暂无提示。有人出现在门口时会在这里出现。</div>`;
+
+  $("rules").innerHTML = d.rules.map(r => `
+    <div class="rule"><span>${esc(r.name || r.rule_id)}</span>
+      <span class="lvl ${esc(r.level)}">${esc(levelText[r.level] || r.level)}</span></div>`).join("")
+    || `<div class="empty">未加载规则</div>`;
+
+  $("events").innerHTML = d.events.length ? d.events.map(e => `
+    <div class="ev">
+      ${e.evidence?.snapshot ? `<a href="/${esc(e.evidence.snapshot)}" target="_blank"><img src="/${esc(e.evidence.snapshot)}" alt=""></a>` : ""}
+      <div class="info">
+        <div class="type">${esc(e.event_type)}</div>
+        <div class="sub">${time(e.timestamp)} · 置信度 ${(e.object?.confidence ?? 0).toFixed(2)}</div>
+      </div>
+    </div>`).join("") : `<div class="empty">还没有事件</div>`;
+}
+
+async function ack(id) {
+  await fetch(`/api/v1/alerts/${encodeURIComponent(id)}/ack`, {method:"POST"});
+  load();
+}
+let templatesLoaded = false;
+async function loadTemplates() {
+  if (templatesLoaded) return;
+  templatesLoaded = true;
+  try {
+    const r = await fetch("/api/v1/templates");
+    const d = await r.json();
+    $("templates").innerHTML = (d.items || []).map(t => `
+      <div class="tpl" onclick="applyTemplate('${esc(t.id)}')">
+        <div class="e">${esc(t.emoji || "📌")}</div>
+        <div class="n">${esc(t.name)}</div>
+        <div class="d">${esc(t.description || "")}</div>
+      </div>`).join("") || `<div class="empty">无模板</div>`;
+  } catch (e) { templatesLoaded = false; }
+}
+async function applyTemplate(id) {
+  if (!confirm("应用该模板将替换当前所有规则，确认？")) return;
+  await fetch(`/api/v1/templates/${encodeURIComponent(id)}/apply`, {method:"POST"});
+  load();
+}
+
+async function createNaturalRule() {
+  const ta = document.getElementById("nlText");
+  const status = document.getElementById("nlStatus");
+  const text = (ta.value || "").trim();
+  if (!text) { status.textContent = "请先输入描述"; return; }
+  status.textContent = "AI 生成中…";
+  try {
+    const res = await fetch("/api/v1/rules/natural", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    status.textContent = `已生成：${data.rule.name}（共 ${data.rules} 条规则）`;
+    ta.value = "";
+    load();
+  } catch (e) {
+    status.textContent = "生成失败：" + e.message;
+  }
+}
+
+async function resetRules() {
+  if (!confirm("恢复默认规则？当前自定义/模板规则将被清除。")) return;
+  await fetch("/api/v1/rules/reset", {method:"POST"});
+  load();
+}
+
+async function ackAll() {
+  await fetch("/api/v1/alerts/ack-all", {method:"POST"});
+  load();
+}
+
+let debugOn = false;
+function toggleDebug() {
+  debugOn = !debugOn;
+  $("debugPanel").style.display = debugOn ? "block" : "none";
+  $("debugBtn").textContent = debugOn ? "关闭调试" : "调试模式";
+  if (debugOn) loadDebug();
+}
+async function loadDebug() {
+  if (!debugOn) return;
+  try {
+    const [v, a] = await Promise.all([
+      fetch("/api/v1/debug/vlm?limit=20").then(r => r.json()),
+      fetch("/api/v1/debug/logs?limit=80").then(r => r.json())
+    ]);
+    $("vlmLogs").textContent = (v.items || []).map(x => JSON.stringify(x, null, 2)).join("\n---\n") || "暂无 VLM 交互";
+    $("appLogs").textContent = (a.items || []).join("\n") || "暂无日志";
+  } catch (e) {}
+}
+
+load();
+setInterval(() => { if (!document.hidden) { load(); if (debugOn) loadDebug(); } }, 3000);
+</script>
+</body>
+</html>
