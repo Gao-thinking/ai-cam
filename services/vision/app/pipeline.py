@@ -101,7 +101,7 @@ class CameraWorker(threading.Thread):
 
     def _update_preview(self, frame, now: float) -> None:
         """每 ~100ms 生成一张带检测框的预览图（约 10fps，不额外拉流）。"""
-        if now - self.latest_ts < 0.1:
+        if now - self.latest_ts < 0.5:
             return
         annotated = frame.copy()
         h, w = annotated.shape[:2]

@@ -54,7 +54,11 @@ class Detector:
     def __init__(self, model_path: str, conf: float = 0.45, iou_thr: float = 0.5, size: int = 640):
         import onnxruntime as ort
 
-        self.session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 2
+        opts.inter_op_num_threads = 1
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        self.session = ort.InferenceSession(model_path, sess_options=opts, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         self.conf = conf
         self.iou_thr = iou_thr
@@ -71,6 +75,9 @@ class Detector:
         return canvas, r, dx, dy
 
     def detect(self, frame, classes: list[str] | None = None) -> list[dict]:
+        if frame.shape[1] > 960:
+            scale = 960 / frame.shape[1]
+            frame = cv2.resize(frame, (960, int(frame.shape[0] * scale)), interpolation=cv2.INTER_AREA)
         canvas, ratio, dx, dy = self._letterbox(frame)
         blob = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
         preds = self.session.run(None, {self.input_name: blob})[0]

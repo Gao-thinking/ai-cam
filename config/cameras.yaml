@@ -7,7 +7,7 @@ cameras:
       url: rtsp://admin:Y-sKRh_esYCi7zeJ@192.168.101.87:554/stream2
       transport: tcp
     detection:
-      fps: 2                 # AI 采样帧率，不用等于摄像头帧率
+      fps: 1                 # AI 采样帧率，不用等于摄像头帧率
       confidence: 0.45
       classes: [person, cat, dog, car]
       hits_required: 2       # 连续命中 N 次才算“进入”，抗单帧误检
