@@ -248,7 +248,7 @@ function render(d) {
   if (vlmDot) vlmDot.className = "dot " + (vlm.reachable && vlm.model_available ? "on" : "off");
   const vlmText = $("vlmText");
   if (vlmText) {
-    if ((vlm.cameras || []).length === 0) vlmText.textContent = `VLM 未启用 · ${vlm.model || "-"}`;
+    if ((vlm.cameras || []).length === 0) vlmText.textContent = "VLM 已关闭";
   else if (!vlm.reachable) vlmText.textContent = `VLM 离线 · ${vlm.model || "-"}`;
     else if (!vlm.model_available) vlmText.textContent = `VLM 无模型 · ${vlm.model || "-"}`;
     else vlmText.textContent = `VLM ${vlm.model} · 在线`;
