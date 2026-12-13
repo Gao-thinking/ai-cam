@@ -4,7 +4,7 @@ cameras:
     name: 门口
     enabled: true
     rtsp:
-      url: rtsp://mediamtx:8554/front_door
+      url: rtsp://admin:Y-sKRh_esYCi7zeJ@192.168.101.87:554/stream2
       transport: tcp
     detection:
       fps: 2                 # AI 采样帧率，不用等于摄像头帧率
@@ -14,7 +14,7 @@ cameras:
       exit_seconds: 3        # 连续消失 N 秒才算“离开”
       stay_seconds: 15       # 停留 N 秒发 person_stayed
     vlm:
-      enabled: true          # 本机 Ollama + gemma3:4b 已就绪
+      enabled: false         # Unraid 无 Ollama，先关闭 VLM
       trigger_on: [person_entered]
       max_images: 1
     zones:
