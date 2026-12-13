@@ -93,6 +93,15 @@ class Runtime:
                 ping = {"reachable": False, "model_available": False, "error": str(exc)[:200]}
             self._vlm_cache = {"ts": now, "data": ping}
         cameras_using = [c["id"] for c in self.cameras if (c.get("vlm") or {}).get("enabled")]
+        if not cameras_using:
+            return {
+                "model": config.VLM_MODEL,
+                "url": config.VLM_URL,
+                "reachable": False,
+                "model_available": False,
+                "error": "disabled",
+                "cameras": cameras_using,
+            }
         return {
             "model": config.VLM_MODEL,
             "url": config.VLM_URL,
